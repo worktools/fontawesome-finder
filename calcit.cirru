@@ -121,7 +121,9 @@
             let
                 message-id $ match (get info :id)
                   (:some id)
-                    if (string? id) (Some id) None
+                    match (try-decode-map-as id String)
+                      (:ok value) (Some value)
+                      (:err _) None
                   (:none) None
               match message-id
                 (:some id)
@@ -129,16 +131,19 @@
                 (:none)
                   match (get info :token)
                     (:some token)
-                      if (string? token)
-                        Some $ schema/ToastKey :token token
-                        if
-                          or (nil? token) (identical? false token)
-                          , None $ Some $ schema/ToastKey :legacy-token token
+                      match (try-decode-map-as token String)
+                        (:ok value)
+                          Some $ schema/ToastKey :token value
+                        (:err _)
+                          if
+                            or (nil? token) (identical? false token)
+                            , None $ Some $ schema/ToastKey :legacy-token token
                     (:none) None
           :examples $ []
           :schema $ quote $ Fn (Map Tag V)
             -> $ Option schema/ToastKey
             :generics V
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |legacy-token-truthiness)
             :code $ quote $ do
               assert= None $ read-toast-key $ {} (:token nil)
@@ -245,7 +250,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev)
                   hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
@@ -330,6 +335,7 @@
           :schema $ quote $ Fn Input
             -> $ Option Store
             :generics Input
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |saved-search-roundtrip)
             :code $ quote $ let
                 original $ Store :states ({}) :content |github :messages $ {}
