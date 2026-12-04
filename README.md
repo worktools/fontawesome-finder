@@ -8,8 +8,8 @@ Demo http://repo.tiye.me/chenyong/fontawesome-finder/
 
 ### 0.58.2 使用者影响
 
-开发与构建使用 Calcit / `@calcit/procs` **0.58.2**，配对 Respo **0.20.5**、UI **0.16.11**、
-Reel **0.11.16**、Message **0.4.15**、JS FFI **0.2.31** 和传递 Router **0.12.23**。
+开发与构建使用 Calcit / `@calcit/procs` **0.58.2**，配对 Respo **0.20.7**、UI **0.16.12**、
+Reel **0.11.18**、Message **0.4.17**、JS FFI **0.2.34** 和传递 Router **0.12.24**。
 升级后请重新安装依赖并构建。图标、搜索和存档沿用原入口。图标列表使用具名 `ChildPair`，沿用原图标名称作为渲染键。复制通知使用具名操作，仍可点击关闭或等待两秒自动消失。
 
 ### 0.32.1 历史迁移记录
