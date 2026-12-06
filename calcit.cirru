@@ -111,7 +111,7 @@
           :schema $ quote $ Map String String
         'load-icons $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn load-icons ()
-            decode-map-as (to-calcit-data icons) (Map String String)
+            decode-map-as (calcit.js/to-calcit-data icons) (Map String String)
           :examples $ []
           :schema $ quote $ Fn
             -> $ Map String String
