@@ -31,10 +31,12 @@
                     map $ fn (pair)
                       hint-fn $ Fn (Tuple String String) (-> respo.schema/ChildPair)
                       let[] (icon-name code) pair $ keyed-component icon-name $ comp-icon icon-name code
-                comp-messages (:messages store)
+                comp-messages
+                  decode-map-as (:messages store)
+                    Map String $ Map Tag respo-message.schema/MessageField
                   {} $ :bottom? false
                   fn (info d!)
-                    hint-fn $ Fn (Map Tag Dynamic)
+                    hint-fn $ Fn (Map Tag respo-message.schema/MessageField)
                       Fn schema/Op $ -> Unit
                       -> Unit
                     match (read-toast-key info)
@@ -90,9 +92,11 @@
           :examples $ []
           :schema $ quote $ Fn String String (-> respo.schema/Component) (:features :js-ffi)
         'copy-text! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn copy-text! (text d!) (copy text)
+          :code $ quote $ defn copy-text! (text d!)
             let
+                copy-fn! $ js-cast copy $ Fn String (-> Unit) (:features :js-ffi)
                 token $ decode-map-as (shortid/generate) 'String
+              copy-fn! text
               d! $ schema/Op :copied text token
               js/setTimeout
                 fn ()
@@ -137,7 +141,10 @@
                         (:err _)
                           if
                             or (nil? token) (identical? false token)
-                            , None $ Some $ schema/ToastKey :legacy-token token
+                            , None $ match (try-decode-map-as token respo-message.schema/MessageField)
+                              (:ok field)
+                                Some $ schema/ToastKey :legacy-token field
+                              (:err _) None
                     (:none) None
           :examples $ []
           :schema $ quote $ Fn (Map Tag V)
@@ -209,18 +216,20 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
-            match
-              storage-get $ .unwrap $ get config/site :storage-key
-              (:some raw)
-                match
-                  try
-                    schema/decode-store $ parse-cirru-edn raw
-                    fn (_error) None
-                  (:some stored)
-                    dispatch! $ schema/Op :hydrate-storage stored
-                  (:none)
-                    do (hud! |error |Invalid-saved-state) (raise |Invalid-saved-state)
-              (:none) &unit
+            let
+                show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+              match
+                storage-get $ .unwrap $ get config/site :storage-key
+                (:some raw)
+                  match
+                    match (try-parse-cirru-edn-as raw 'app.schema/Store)
+                      (:ok stored) (Some stored)
+                      (:err _) None
+                    (:some stored)
+                      dispatch! $ schema/Op :hydrate-storage stored
+                    (:none)
+                      do (show-hud-str! |error |Invalid-saved-state) (raise |Invalid-saved-state)
+                (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (r p)
               hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
@@ -250,14 +259,17 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev)
-                  hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
-                  render-app!
-                reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+            let
+                show-hud! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
+                show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+              if (js-nullish? build-errors)
+                do (remove-watch! *reel :changes) (clear-cache!)
+                  add-watch! *reel :changes $ fn (reel prev)
+                    hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
+                    render-app!
+                  reset! *reel $ typed/refresh updater @*reel schema/store
+                  show-hud-str! |ok~ |Ok
+                show-hud! |error build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -294,12 +306,12 @@
         'Op $ %{} 'CodeEntry
           :doc "|New copy notifications use :copied and :dismiss-copy. Keep :message for records created before this migration."
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) Dynamic
+            :states (List respo.schema/CoordKey) respo-message.schema/StateValue
             :content String
             :hydrate-storage app.schema/Store
             :copied String String
             :dismiss-copy app.schema/ToastKey
-            :message Tag $ Map Tag Dynamic
+            :message Tag $ Map Tag respo-message.schema/MessageField
           :examples $ []
           :schema $ quote EnumDef
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
@@ -307,30 +319,28 @@
           :examples $ []
           :schema $ quote UnionDef
         'Store $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct Store (:states Map) (:content String)
-            :messages $ Map String Dynamic
+          :code $ quote $ defstruct Store
+            :states $ Map respo.schema/CoordKey respo-message.schema/StateValue
+            :content String
+            :messages $ Map respo.schema/CoordKey $ Map Tag respo-message.schema/MessageField
           :examples $ []
           :schema $ quote StructDef
         'ToastKey $ %{} 'CodeEntry
           :doc "|Manual dismissal prefers a message ID. Only restored notices without an ID may use an opaque legacy token."
-          :code $ quote $ defenum ToastKey (:id String) (:token String) (:legacy-token Dynamic)
+          :code $ quote $ defenum ToastKey (:id String) (:token String) (:legacy-token respo-message.schema/MessageField)
           :examples $ []
           :schema $ quote EnumDef
         'decode-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-store (data)
-            if (struct? data)
-              struct-match data
-                Store stored $ Some stored
-                _ external $ if
-                  = (&struct:get-name external) :Store
-                  match
-                    try-decode-map-as (&struct:to-map external) 'app.schema/Store
-                    (:ok stored) (Some stored)
-                    (:err _) None
-                  , None
-              match (try-decode-map-as data 'app.schema/Store)
-                (:ok stored) (Some stored)
-                (:err _) None
+            match (try-struct->map data)
+              (:some m)
+                match (try-decode-map-as m 'app.schema/Store)
+                  (:ok stored) (Some stored)
+                  (:err _) None
+              (:none)
+                match (try-decode-map-as data 'app.schema/Store)
+                  (:ok stored) (Some stored)
+                  (:err _) None
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ Option Store
@@ -340,7 +350,7 @@
             :code $ quote $ let
                 original $ Store :states ({}) :content |github :messages $ {}
               assert= (Some original)
-                decode-store $ parse-cirru-edn $ format-cirru-edn original
+                decode-store $ .unwrap $ try-parse-cirru-edn-as (format-cirru-edn original) 'app.schema/Store
               assert= (Some original) (decode-store original)
               assert= None $ decode-store $ assoc (&struct:to-map original) :content 1
             :tags $ #{} :unit
@@ -364,7 +374,7 @@
                 Op :dismiss-copy $ decode-map-as key app.schema/ToastKey
               (:message tag data)
                 Op :message (decode-map-as tag Tag)
-                  decode-map-as data $ Map Tag Dynamic
+                  decode-map-as data $ Map Tag respo-message.schema/MessageField
               _ $ raise "|Unknown application operation"
           :examples $ []
           :schema $ quote $ Fn Op (-> Op)
@@ -399,17 +409,15 @@
               (:states cursor state)
                 assoc store :states $ decode-map-as
                   update-state-tree (:states store) cursor state
-                  , 'Map
+                  Map respo.schema/CoordKey respo-message.schema/StateValue
               (:content content) (assoc store :content content)
               (:hydrate-storage data) data
               (:copied text token)
-                assoc store :messages $ decode-map-as
-                  update-messages (:messages store) :message/create
-                    {}
-                      :text $ str "|Copied: " text
-                      :token token
-                    , op-id op-time
-                  Map String Dynamic
+                assoc store :messages $ update-messages (:messages store) :message/create
+                  {}
+                    :text $ str "|Copied: " text
+                    :token token
+                  , op-id op-time
               (:dismiss-copy key)
                 let
                     info $ match key
@@ -419,13 +427,9 @@
                         {} $ :token token
                       (:legacy-token token)
                         {} $ :token token
-                  assoc store :messages $ decode-map-as
-                    update-messages (:messages store) :message/remove-one info op-id op-time
-                    Map String Dynamic
+                  assoc store :messages $ update-messages (:messages store) :message/remove-one info op-id op-time
               (:message tag data)
-                assoc store :messages $ decode-map-as
-                  update-messages (:messages store) tag data op-id op-time
-                  Map String Dynamic
+                assoc store :messages $ update-messages (:messages store) tag data op-id op-time
           :examples $ []
           :schema $ quote $ Fn app.schema/Store app.schema/Op String Number (-> app.schema/Store)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-toast-removal)
