@@ -6,10 +6,10 @@ Fontawesome Finder
 
 Demo http://repo.tiye.me/chenyong/fontawesome-finder/
 
-### 0.61.0 使用者影响
+### 0.62.0 使用者影响
 
-开发与构建使用 Calcit / `@calcit/procs` **0.61.0**，配对 Respo **0.20.7**、UI **0.16.12**、
-Reel **0.11.18**、Message **0.4.17**、JS FFI **0.2.34** 和传递 Router **0.12.24**。
+开发与构建使用 Calcit / `@calcit/procs` **0.62.0**，配对 Respo **0.20.14**、UI **0.16.16**、
+Reel **0.11.23**、Message **0.4.22**、JS FFI **0.2.45** 和传递 Router **0.12.30**。
 升级后请重新安装依赖并构建。图标、搜索和存档沿用原入口。图标列表使用具名 `ChildPair`，沿用原图标名称作为渲染键。复制通知使用具名操作，仍可点击关闭或等待两秒自动消失。
 
 ### 0.32.1 历史迁移记录
@@ -39,7 +39,7 @@ PR 只生成隔离相对资源 artifact，COS/rsync 继续按原策略跳过。
 
 ### Development
 
-Use Calcit/procs 0.61.0, Caps 0.1.2, Node.js 24 and Yarn 4.18.0.
+Use Calcit/procs 0.62.0, Caps 0.1.2, Node.js 24 and Yarn 4.18.0.
 Canonical source/dependencies are `calcit.cirru` and `deps.cirru`; compact/package
 snapshots are retired. Edit Calcit through the CLI.
 
