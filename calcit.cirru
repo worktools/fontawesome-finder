@@ -24,19 +24,19 @@
                   ->
                     &set:to-list $ to-pairs icons-dict
                     filter $ fn (pair)
-                      hint-fn $ Fn (Tuple String String) (-> Bool) (:features :js-ffi)
+                      fn-type $ Fn (Tuple String String) (-> Bool) (:features :js-ffi)
                       let[] (_name code) pair $ decode-map-as
                         fuzzy/test (:content store) code
                         , 'Bool
                     map $ fn (pair)
-                      hint-fn $ Fn (Tuple String String) (-> respo.schema/ChildPair)
+                      fn-type $ Fn (Tuple String String) (-> respo.schema/ChildPair)
                       let[] (icon-name code) pair $ keyed-component icon-name $ comp-icon icon-name code
                 comp-messages
                   decode-map-as (:messages store)
                     Map String $ Map Tag respo-message.schema/MessageField
                   {} $ :bottom? false
                   fn (info d!)
-                    hint-fn $ Fn (Map Tag respo-message.schema/MessageField)
+                    fn-type $ Fn (Map Tag respo-message.schema/MessageField)
                       Fn schema/Op $ -> Unit
                       -> Unit
                     match (read-toast-key info)
@@ -64,7 +64,7 @@
                 :value content
                 :placeholder |Filter...
                 :on-input $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                   d! $ schema/Op :content $ decode-map-as (:value e) 'String
@@ -77,14 +77,14 @@
               create-element :i $ {} $ :class-name (str "|cell-icon fa fa-" code)
               span $ {} (:inner-text icon-name) (:class-name |cell-name)
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                     :features :js-ffi
                   copy-text! icon-name d!
               span $ {} (:inner-text code) (:class-name |cell-code)
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                     :features :js-ffi
@@ -100,7 +100,7 @@
               d! $ schema/Op :copied text token
               js/setTimeout
                 fn ()
-                  hint-fn $ Fn (-> Unit) (:features :js-ffi)
+                  fn-type $ Fn (-> Unit) (:features :js-ffi)
                   d! $ schema/Op :dismiss-copy $ schema/ToastKey :token token
                 , 2000
             , &unit
@@ -143,7 +143,10 @@
                             or (nil? token) (identical? false token)
                             , None $ match (try-decode-map-as token respo-message.schema/MessageField)
                               (:ok field)
-                                Some $ schema/ToastKey :legacy-token field
+                                match field
+                                  (Option opt)
+                                    if (.none? opt) None $ Some $ schema/ToastKey :legacy-token field
+                                  _ $ Some $ schema/ToastKey :legacy-token field
                               (:err _) None
                     (:none) None
           :examples $ []
@@ -153,7 +156,7 @@
             :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |legacy-token-truthiness)
             :code $ quote $ do
-              assert= None $ read-toast-key $ {} (:token nil)
+              assert= None $ read-toast-key $ {} (:token None)
               assert= None $ read-toast-key $ {} (:token false)
               assert=
                 Some $ schema/ToastKey :legacy-token 0
@@ -210,6 +213,7 @@
               (app.schema/Op action)
                 reset! *reel $ typed/record-op updater @*reel action (generate-id!)
                   :timestamp $ date-now-snapshot
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
@@ -231,12 +235,9 @@
                       do (show-hud-str! |error |Invalid-saved-state) (raise |Invalid-saved-state)
                 (:none) &unit
             render-app!
-            add-watch! *reel :changes $ fn (r p)
-              hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
-              render-app!
             listen-devtools! |a on-control!
             set-before-unload! $ fn (event)
-              hint-fn $ Fn js-ffi.browser/EventHost $ -> Unit
+              fn-type $ Fn js-ffi.browser/EventHost $ -> Unit
               persist-storage!
             println "|App started."
           :examples $ []
@@ -263,11 +264,9 @@
                 show-hud! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
                 show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
               if (js-nullish? build-errors)
-                do (remove-watch! *reel :changes) (clear-cache!)
-                  add-watch! *reel :changes $ fn (reel prev)
-                    hint-fn $ Fn (typed/State schema/Op schema/Store) (typed/State schema/Op schema/Store) (-> Unit)
-                    render-app!
+                do (clear-cache!)
                   reset! *reel $ typed/refresh updater @*reel schema/store
+                  render-app!
                   show-hud-str! |ok~ |Ok
                 show-hud! |error build-errors
             , &unit
@@ -278,7 +277,7 @@
             render-with! mount-target
               fn () $ comp-container @*reel on-control!
               fn (op)
-                hint-fn $ Fn schema/Op $ -> Unit
+                fn-type $ Fn schema/Op $ -> Unit
                 dispatch! $ schema/require-op op
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
