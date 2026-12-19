@@ -140,10 +140,13 @@
                           Some $ schema/ToastKey :token value
                         (:err _)
                           if
-                            or (nil? token) (identical? token None) (identical? false token)
+                            or (nil? token) (identical? false token)
                             , None $ match (try-decode-map-as token respo-message.schema/MessageField)
                               (:ok field)
-                                Some $ schema/ToastKey :legacy-token field
+                                match field
+                                  (Option opt)
+                                    if (.none? opt) None $ Some $ schema/ToastKey :legacy-token field
+                                  _ $ Some $ schema/ToastKey :legacy-token field
                               (:err _) None
                     (:none) None
           :examples $ []
